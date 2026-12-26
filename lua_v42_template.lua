@@ -62,8 +62,8 @@ local STAT_ICON, STAT_GAP, STAT_TILE = 17.5, 5.0, 12.0
 local STAT_ROW = {366.0, 393.0, 421.0}
 local STAT_IMG_Y = {345, 372, 400}
 local STAT_ICON_CY = {359.4, 386.4, 414.4}
-local CIRCLE_R, CIRCLE_CY = 32.0, 368.0
-local CIRCLE_LX, CIRCLE_RX = 144.0, 336.0
+local CIRCLE_R, CIRCLE_CY = 35.0, 368.0
+local CIRCLE_LX, CIRCLE_RX = 136.0, 344.0
 local CIRCLE_VALUE_Y = 347
 local CIRCLE_ICON_Y = 373
 
@@ -319,7 +319,11 @@ local function setBattery(pct)
         if lit < 0 then lit = 0 elseif lit > 5 then lit = 5 end
     end
     for i = 1, 5 do
-        setSrc(battObjs[i], (i <= lit) and "bar_lit.png" or "bar_empty.png")
+        local src = "bar_empty.png"
+        if i <= lit then
+            src = (lit == 1) and "bar_red.png" or "bar_lit.png"
+        end
+        setSrc(battObjs[i], src)
     end
 end
 

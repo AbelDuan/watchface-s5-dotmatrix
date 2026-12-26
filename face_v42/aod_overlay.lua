@@ -10,7 +10,7 @@ local TH_GL = {["0"]={29.875,"th0.png"};["1"]={22.488,"th1.png"};["2"]={27.758,"
 local W_GL = {["0"]={13.158,"w0.png"};["1"]={9.209,"w1.png"};["2"]={12.010,"w2.png"};["3"]={12.309,"w3.png"};["4"]={12.500,"w4.png"};["5"]={12.355,"w5.png"};["6"]={12.570,"w6.png"};["7"]={11.174,"w7.png"};["8"]={13.170,"w8.png"};["9"]={12.689,"w9.png"};["-"]={9.467,"wm.png"};["S"]={12.598,"wS.png"};["W"]={21.217,"wW.png"};["N"]={15.244,"wN.png"};["E"]={12.311,"wE.png"};[" "]={5.900,""}}
 local V_GL = {["0"]={12.172,"v0.png"};["1"]={8.518,"v1.png"};["2"]={11.107,"v2.png"};["3"]={11.385,"v3.png"};["4"]={11.562,"v4.png"};["5"]={11.428,"v5.png"};["6"]={11.627,"v6.png"};["7"]={10.336,"v7.png"};["8"]={12.182,"v8.png"};["9"]={11.738,"v9.png"};["-"]={8.756,"vm.png"};[":"]={5.059,"vc.png"};["S"]={11.652,"vS.png"};["W"]={19.625,"vW.png"};["N"]={14.100,"vN.png"};["E"]={11.387,"vE.png"};[" "]={5.457,""}}
 local D_GL = {["0"]={13.580,"d0.png"};["1"]={10.223,"d1.png"};["2"]={12.617,"d2.png"};["3"]={12.723,"d3.png"};["4"]={13.100,"d4.png"};["5"]={12.809,"d5.png"};["6"]={13.268,"d6.png"};["7"]={11.734,"d7.png"};["8"]={13.672,"d8.png"};["9"]={13.297,"d9.png"};["/"]={9.346,"ds.png"}}
-local C_GL = {["0"]={15.455,"c0.png"};["1"]={11.367,"c1.png"};["2"]={14.277,"c2.png"};["3"]={14.473,"c3.png"};["4"]={14.836,"c4.png"};["5"]={14.557,"c5.png"};["6"]={14.990,"c6.png"};["7"]={13.279,"c7.png"};["8"]={15.531,"c8.png"};["9"]={15.059,"c9.png"};["."]={6.686,"cd.png"};["-"]={11.146,"cm.png"}}
+local C_GL = {["0"]={14.809,"c0.png"};["1"]={9.812,"c1.png"};["2"]={13.344,"c2.png"};["3"]={13.838,"c3.png"};["4"]={13.914,"c4.png"};["5"]={13.859,"c5.png"};["6"]={13.922,"c6.png"};["7"]={12.422,"c7.png"};["8"]={14.760,"c8.png"};["9"]={14.127,"c9.png"};["."]={5.891,"cd.png"};["-"]={10.625,"cm.png"}}
 local TU_W = 36.068
 local VU_W = 14.699
 local WIND_PNG_Y = 136
@@ -62,8 +62,8 @@ local STAT_ICON, STAT_GAP, STAT_TILE = 17.5, 5.0, 12.0
 local STAT_ROW = {366.0, 393.0, 421.0}
 local STAT_IMG_Y = {345, 372, 400}
 local STAT_ICON_CY = {359.4, 386.4, 414.4}
-local CIRCLE_R, CIRCLE_CY = 32.0, 368.0
-local CIRCLE_LX, CIRCLE_RX = 144.0, 336.0
+local CIRCLE_R, CIRCLE_CY = 35.0, 368.0
+local CIRCLE_LX, CIRCLE_RX = 136.0, 344.0
 local CIRCLE_VALUE_Y = 347
 local CIRCLE_ICON_Y = 373
 
@@ -319,7 +319,11 @@ local function setBattery(pct)
         if lit < 0 then lit = 0 elseif lit > 5 then lit = 5 end
     end
     for i = 1, 5 do
-        setSrc(battObjs[i], (i <= lit) and "bar_lit.png" or "bar_empty.png")
+        local src = "bar_empty.png"
+        if i <= lit then
+            src = (lit == 1) and "bar_red.png" or "bar_lit.png"
+        end
+        setSrc(battObjs[i], src)
     end
 end
 

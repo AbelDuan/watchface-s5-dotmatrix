@@ -29,7 +29,9 @@ SOFT_WHITE = gs.SOFT_WHITE
 DATA_WHITE = gs.DATA_WHITE
 AUX_GRAY = gs.AUX_GRAY
 WIND_TEXT = gs.WIND_TEXT
-RED = gs.RED
+HEART_RED = (216, 64, 4)       # 参考照片里心率爱心图标的红
+CIRCLE_RED = (248, 117, 10)     # 参考照片里心率圆的橙红底色
+RED = HEART_RED
 BAR_LIT = gs.BAR_LIT
 BAR_EMPTY = gs.BAR_EMPTY
 SLEEP_COLOR = gs.SLEEP_COLOR
@@ -80,14 +82,14 @@ WX_H, WX_B = 27, 21
 WX_TY1, WX_TY2 = int(WX_ROW1) - WX_B, int(WX_ROW2) - WX_B
 WX_SEP_X, WX_SEP_Y, WX_SEP_W = 100, 325, 280
 
-CIRCLE_R = 32.0
+CIRCLE_R = 35.0
 CIRCLE_CY = 368.0
-CIRCLE_LEFT_X, CIRCLE_RIGHT_X = 144.0, 336.0
+CIRCLE_LEFT_X, CIRCLE_RIGHT_X = 136.0, 344.0
 CIRCLE_VALUE_BASE = 371.0
 CIRCLE_VALUE_Y = 347
 CIRCLE_ICON_CY = 384.5
 CIRCLE_ICON_TILE_Y = 373
-CIRCLE_VALUE_SIZE, CIRCLE_VALUE_WEIGHT = 23.0, 600
+CIRCLE_VALUE_SIZE, CIRCLE_VALUE_WEIGHT = 23.0, 400
 CIRCLE_VALUE_H, CIRCLE_VALUE_B = 28, 24
 STAT_ICON, STAT_GAP, STAT_TILE = 17.5, 5.0, 12.0
 STAT_BASELINES = (366.0, 393.0, 421.0)
@@ -217,7 +219,7 @@ def make_bg():
         d.polygon(pts, fill=(72, 72, 76, 255))
     # 底部两个圆的底色：左睡眠灰白（与天气图标同灰度），右心率红
     for cx, fill in ((CIRCLE_LEFT_X, CLOUD_COLOR + (255,)),
-                     (CIRCLE_RIGHT_X, RED + (255,))):
+                     (CIRCLE_RIGHT_X, CIRCLE_RED + (255,))):
         d.ellipse(((cx - CIRCLE_R) * S, (CIRCLE_CY - CIRCLE_R) * S,
                    (cx + CIRCLE_R) * S, (CIRCLE_CY + CIRCLE_R) * S), fill=fill)
     bg.resize((SIZE, SIZE), Image.LANCZOS).save(os.path.join(OUT, 'bg.png'), optimize=True)
@@ -270,7 +272,7 @@ def make_panel_icons():
     make_icon_tile('ic_steps_small.png', lambda l: gs.draw_steps(l, 240, 240, STAT_ICON, col))
     # 圆内图标：暗色
     make_icon_tile('circle_moon.png', lambda l: gs.draw_moon(l, 240, 240, 13.0, INK_DARK))
-    make_icon_tile('circle_heart.png', lambda l: gs.draw_heart(l, 240, 240, 12.5, INK_DARK))
+    make_icon_tile('circle_heart.png', lambda l: gs.draw_heart(l, 240, 240, 12.5, HEART_RED))
 
 
 def rounded_bar(name, color):
@@ -296,15 +298,17 @@ def make_small_assets():
 
     rounded_bar('bar_lit.png', BAR_LIT)
     rounded_bar('bar_empty.png', BAR_EMPTY)
+    rounded_bar('bar_red.png', HEART_RED)
 
 
 def make_seconds():
-    # 60 帧 64×64；帧中心半径 214；箭头 r_apex 222.7、臂 r_e 216.7、圆点 210.2
+    # 60 帧 64×64；帧中心半径 214；直角箭头两边各加长 50%（原 6/6 → 9/9）
     tile, sc = 64, 8
     r_center = 214.0
     stroke = 4.6
-    r_e, tang = 216.7, 6.0
-    r_apex = r_e + tang
+    r_apex = 222.7
+    leg = 9.0                   # 从 apex 往内/往两侧各 9；两边长度 8.49 → 12.73
+    r_e, tang = r_apex - leg, leg
     dot_r, r_dot = 3.2, 210.2
     arm_deg = math.degrees(math.atan2(tang, r_e))
     r_end = math.hypot(r_e, tang)
