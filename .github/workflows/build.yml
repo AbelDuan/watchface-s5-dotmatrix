@@ -1,0 +1,33 @@
+name: build-watchface-bin
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          lfs: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lua5.3 libcairo2
+      - name: Install Python dependencies
+        run: python3 -m pip install -r requirements.txt
+      - name: Build resources, previews and bin
+        run: ./build.sh
+      - name: Upload bin and previews
+        uses: actions/upload-artifact@v4
+        with:
+          name: watchface-s5-v42-garmin
+          path: dist/
