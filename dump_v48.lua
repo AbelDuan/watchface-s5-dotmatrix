@@ -26,17 +26,17 @@ function dataman.subscribe(key, obj, fn) subs[#subs+1] = {key=key, fn=fn, obj=ob
 package.preload['dataman'] = function() return dataman end
 SCRIPT_PATH = '/sdcard/test/'
 
--- fixed sample date/time (2026-12-26 19:38:42 SAT)
+-- current preview state (2026-12-30 15:30:10 WED)
 os.date = function(fmt)
-  return {year=2026, month=12, day=26, hour=19, min=38, sec=42,
-          wday=7, yday=360, isdst=false}
+  return {year=2026, month=12, day=30, hour=15, min=30, sec=10,
+          wday=4, yday=364, isdst=false}
 end
 
 local BASE = (arg and arg[0] or ''):match('(.*/)') or './'
 local mode = arg and arg[1] or 'normal'
 local path = mode == 'aod'
-  and BASE .. 'face_v42/aod_overlay.lua'
-  or BASE .. 'face_v42/daymatter.lua'
+  and BASE .. 'face_v48/aod_overlay.lua'
+  or BASE .. 'face_v48/daymatter.lua'
 assert(loadfile(path))()
 
 local function feed(key, value)
@@ -46,17 +46,17 @@ local function feed(key, value)
 end
 local vals = {
   weatherCurrentWeather = 2 * 256,
-  weatherCurrentTemperature = 28 * 256,
-  weatherCurrentWindLevel = 3 * 256,
-  weatherCurrentWindDirection = 225 * 256,
-  weatherTodayTemperatureMin = 21 * 256,
-  weatherTodayTemperatureMax = 31 * 256,
+  weatherCurrentTemperature = 23 * 256,
+  weatherCurrentWindLevel = 1 * 256,
+  weatherCurrentWindDirection = 0 * 256,
+  weatherTodayTemperatureMin = 17 * 256,
+  weatherTodayTemperatureMax = 22 * 256,
   weatherCurrentUVIndex = 2 * 256,
-  weatherCurrentAirQualityIndex = 42 * 256,
+  weatherCurrentAirQualityIndex = 46 * 256,
   weatherCurrentSunRiseHour = 7 * 256,
-  weatherCurrentSunRiseMinute = 12 * 256,
-  weatherCurrentSunSetHour = 16 * 256,
-  weatherCurrentSunSetMinute = 58 * 256,
+  weatherCurrentSunRiseMinute = 3 * 256,
+  weatherCurrentSunSetHour = 17 * 256,
+  weatherCurrentSunSetMinute = 52 * 256,
   systemStatusBattery = 60 * 256,
   healthStepCount = 2560 * 256,
   healthSleepDuration = 1843,

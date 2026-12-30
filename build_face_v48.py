@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Garmin-style S5 watchface v42 — v26 定稿（双圆、中心三项统计、无边框、60刻度）。
-生成 face_v41/*.png、daymatter.lua、aod_overlay.lua。
+"""Garmin-style S5 watchface v48 — 顶部天气按真实可见墨迹左右居中。
+生成 face_v48/*.png、daymatter.lua、aod_overlay.lua。
 """
 import math
 import os
@@ -14,7 +14,7 @@ sys.path.insert(0, ROOT)
 import garmin_style_v21_sketch as gs
 import garmin_style_v26_sketch as sk
 
-OUT = os.path.join(ROOT, 'face_v42')
+OUT = os.path.join(ROOT, 'face_v48')
 os.makedirs(OUT, exist_ok=True)
 FONT_PATH = os.environ.get('WATCHFACE_FONT') or os.path.join(ROOT, 'assets', 'MiSansVF.ttf')
 if not os.path.exists(FONT_PATH):
@@ -35,7 +35,8 @@ RED = HEART_RED
 BAR_LIT = gs.BAR_LIT
 BAR_EMPTY = gs.BAR_EMPTY
 SLEEP_COLOR = gs.SLEEP_COLOR
-INK_DARK = (30, 30, 30)
+# 睡眠圆/心率圆内的数值与月亮：柔化暖灰，不再用近黑，保留可读性。
+CIRCLE_INK = (96, 96, 94)
 
 # ---------- 几何（与 garmin_style_v21_sketch.py 同步） ----------
 TOP_LABEL_X = 86.0
@@ -97,7 +98,8 @@ STAT_IMG_Y = (345.0, 372.0, 400.0)
 STAT_ICON_CY = (359.4, 386.4, 414.4)
 
 BAT_X0 = 240.0 - (4 * 10.2 + 6.0) / 2.0
-BAT_Y = 42
+# 顶部系统通知/音乐图标会占用 y≈40，电量条下移留出空隙。
+BAT_Y = 50
 
 SAFE = {'-': 'm', ':': 'c', '/': 's', '.': 'd', ' ': '_', 'h': 'h', 'k': 'k', '+': 'p'}
 
@@ -106,7 +108,7 @@ STYLES = [
     ('w', 'wind', WIND_TEXT_SIZE, 500, DATA_WHITE, WIND_TEXT_H, WIND_TEXT_B, '0123456789-SWNE '),
     ('v', 'small', WX_FONT, 500, DATA_WHITE, WX_H, WX_B, '0123456789-:SWNE '),
     ('d', 'date', 20.0, 650, DATA_WHITE, 26, 21, '0123456789/'),
-    ('c', 'circle', CIRCLE_VALUE_SIZE, CIRCLE_VALUE_WEIGHT, INK_DARK,
+    ('c', 'circle', CIRCLE_VALUE_SIZE, CIRCLE_VALUE_WEIGHT, CIRCLE_INK,
      CIRCLE_VALUE_H, CIRCLE_VALUE_B, '0123456789.-'),
 ]
 
@@ -209,14 +211,15 @@ def make_bg():
         r0, r1 = (230.5, 237.5) if major else (233.7, 237.5)
         x0, y0 = bgpolar(ang, r0)
         x1, y1 = bgpolar(ang, r1)
+        # 环刻度取顶部大温度同色 DATA_WHITE，保持主/次刻度仅粗细差异。
         d.line((x0, y0, x1, y1),
-               fill=((94, 94, 98, 255) if major else (62, 62, 66, 255)),
+               fill=DATA_WHITE + (255,),
                width=int(round((1.7 if major else 1.0) * S)))
     # 四个梯形，外缘扩到 238.0，盖住主刻度末端
     for ang in (0, 90, 180, 270):
         pts = [bgpolar(ang - 1.7, 238.0), bgpolar(ang + 1.7, 238.0),
                bgpolar(ang + 0.992, 228.0), bgpolar(ang - 0.992, 228.0)]
-        d.polygon(pts, fill=(72, 72, 76, 255))
+        d.polygon(pts, fill=DATA_WHITE + (255,))
     # 底部两个圆的底色：左睡眠灰白（与天气图标同灰度），右心率红
     for cx, fill in ((CIRCLE_LEFT_X, CLOUD_COLOR + (255,)),
                      (CIRCLE_RIGHT_X, CIRCLE_RED + (255,))):
@@ -264,6 +267,9 @@ def make_panel_icons():
     col = AUX_GRAY
     make_icon_tile('ic_low.png', lambda l: draw_marker_letter(l, 'L'))
     make_icon_tile('ic_high.png', lambda l: draw_marker_letter(l, 'H'))
+    # 紫外线 / 空气质量：沿用 v40、v41 已定稿的太阳与叶子图标。
+    make_icon_tile('ic_sun.png', lambda l: gs.icon_sun(l, 240, 240, WX_ICON, col))
+    make_icon_tile('ic_leaf.png', lambda l: gs.icon_leaf(l, 240, 240, WX_ICON + 0.5, col))
     make_icon_tile('ic_rise.png', lambda l: gs.icon_sunrise_sunset(l, 240, 240, WX_ICON, col, True))
     make_icon_tile('ic_set.png', lambda l: gs.icon_sunrise_sunset(l, 240, 240, WX_ICON, col, False))
     # 中心三项统计图标：统一 17.5，空心线稿
@@ -271,7 +277,7 @@ def make_panel_icons():
     make_icon_tile('ic_flame.png', lambda l: sk.draw_flame_icon(l, 240, 240, STAT_ICON, col))
     make_icon_tile('ic_steps_small.png', lambda l: gs.draw_steps(l, 240, 240, STAT_ICON, col))
     # 圆内图标：暗色
-    make_icon_tile('circle_moon.png', lambda l: gs.draw_moon(l, 240, 240, 13.0, INK_DARK))
+    make_icon_tile('circle_moon.png', lambda l: gs.draw_moon(l, 240, 240, 13.0, CIRCLE_INK))
     make_icon_tile('circle_heart.png', lambda l: gs.draw_heart(l, 240, 240, 12.5, HEART_RED))
 
 
@@ -430,7 +436,7 @@ def make_lunar_data():
 # ---------- Lua ----------
 def make_lua(aod):
     tables, tu_w, vu_w = BUILD_INFO['tables'], BUILD_INFO['tu_w'], BUILD_INFO['vu_w']
-    s = open(os.path.join(ROOT, 'lua_v42_template.lua'), encoding='utf-8').read()
+    s = open(os.path.join(ROOT, 'lua_v48_template.lua'), encoding='utf-8').read()
     repl = {
         '@@AOD@@': 'true' if aod else 'false',
         '@@ROOT_OPA@@': '0' if aod else '100',

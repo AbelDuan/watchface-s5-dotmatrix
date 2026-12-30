@@ -5,13 +5,13 @@ from PIL import Image
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 ART = os.path.join(BASE, 'dist', 'previews')
-FACE = os.path.join(BASE, 'face_v42')
+FACE = os.path.join(BASE, 'face_v48')
 os.makedirs(ART, exist_ok=True)
 TLEFT = (42, 113, 207, 278)
 
 
 def dump(mode):
-    out = subprocess.check_output(['lua5.3', os.path.join(BASE, 'dump_v42.lua'), mode], text=True)
+    out = subprocess.check_output(['lua5.3', os.path.join(BASE, 'dump_v48.lua'), mode], text=True)
     recs = []
     for line in out.splitlines():
         p = line.split()
@@ -61,7 +61,7 @@ def content_radius(mode, recs):
 for mode in ('normal', 'aod'):
     recs = dump(mode)
     im = build(mode, recs)
-    im.save(ART + '/watchface-v42-actual-%s-480.png' % mode)
-    im.resize((960, 960), Image.LANCZOS).save(ART + '/watchface-v42-actual-%s.png' % mode)
+    im.save(ART + '/watchface-v48-actual-%s-480.png' % mode)
+    im.resize((960, 960), Image.LANCZOS).save(ART + '/watchface-v48-actual-%s.png' % mode)
     rmax, bbox, arg = content_radius(mode, recs)
     print(mode, 'written; content max r=%.2f bbox=%s argmax=%s' % (rmax, bbox, arg))

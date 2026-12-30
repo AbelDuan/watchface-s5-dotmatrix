@@ -1,18 +1,46 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""S5 bin packer for the Garmin-style watchface v42 (normal + AOD)."""
+"""S5 bin packer for the Garmin-style watchface v48 (normal + AOD).
+
+Normal screen adds native button-action records for the seven tap zones.
+Action codes are the 6-byte values emitted by EasyFace 4.23
+RedmiWatch4ActionPacker (WatchType 562 = Xiaomi Watch S5).
+"""
 import os
 import struct
 from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent
-OUT = ROOT / 'face_v42'
-PREVIEW_PNG = ROOT / 'dist' / 'previews' / 'watchface-v42-actual-normal-480.png'
-PACKAGE = ROOT / 'dist' / 'watchface-s5-v42-garmin.bin'
+OUT = ROOT / 'face_v48'
+PREVIEW_PNG = ROOT / 'dist' / 'previews' / 'watchface-v48-actual-normal-480.png'
+PACKAGE = ROOT / 'dist' / 'watchface-s5-v48-garmin.bin'
 
 PREVIEW_MAGIC = 0x0400
 RLE_MARK = bytes.fromhex('e021a55a')
+
+# (route, 6-byte EasyFace action code, x, y, w, h)
+ACTIONS = [
+    ('weather',  bytes.fromhex('313005001302'), 104,  76, 272, 84),
+    ('calendar', bytes.fromhex('343101005304'), 350, 174,  92, 94),
+    ('hour',     bytes.fromhex('313201006302'),  36, 176, 150, 102),
+    ('minute',   bytes.fromhex('313301000302'), 204, 176, 146, 102),
+    ('sleep',    bytes.fromhex('38000100c300'),  98, 330,  76, 76),
+    ('heart',    bytes.fromhex('350001005300'), 306, 330,  76, 76),
+    # “元气值”是 vitality；活力指标/活动结果由 steps 入口进入。
+    ('steps',    bytes.fromhex('310001003301'), 190, 340, 100, 90),
+]
+
+
+def action_payload(code, image_id, w, h):
+    """56-byte record consumed by RedmiWatch4ActionPacker / S5 firmware."""
+    assert len(code) == 6
+    b = bytearray(56)
+    b[0:2] = code[:2]
+    b[40:44] = code[2:6]
+    struct.pack_into('<I', b, 48, image_id)
+    struct.pack_into('<HH', b, 52, w, h)
+    return bytes(b)
 
 
 def rle_pixels(pixels):
@@ -85,11 +113,13 @@ def main():
     n = len(files)
     lua_idx = next(i for i, (name, _) in enumerate(files) if name.endswith('/daymatter.lua'))
     aod_lua_idx = next(i for i, (name, _) in enumerate(files) if name.endswith('/aod_overlay.lua'))
+    action_count = len(ACTIONS)
 
     T0 = 344
-    T5 = T0 + 16
-    SENT = T5 + n * 16
-    cur = SENT + 16
+    layout0_count = 1 + action_count
+    T5 = T0 + layout0_count * 16
+    layout0_off = T5 + n * 16
+    cur = layout0_off + layout0_count * 16
 
     layout = []
     for name, data in files:
@@ -98,6 +128,23 @@ def main():
         item = len(data).to_bytes(3, 'little') + bytes([len(nb)]) + bytes(16) + nb + data
         layout.append((nb, data, cur, size, item))
         cur = (cur + size + 3) & ~3
+
+    # Screen 0 native resources: transparent hitbox images + action records.
+    s0_t2 = cur
+    cur += action_count * 16
+    s0_t9 = cur
+    cur += action_count * 16
+    hit_image_offsets = []
+    hit_image_records = []
+    for name, code, x, y, w, h in ACTIONS:
+        rec = image_record(Image.new('RGBA', (w, h), (0, 0, 0, 0)))
+        hit_image_offsets.append(cur)
+        hit_image_records.append(rec)
+        cur = (cur + len(rec) + 3) & ~3
+    action_offsets = []
+    for _ in ACTIONS:
+        action_offsets.append(cur)
+        cur += 56
 
     aod_t0 = cur
     cur += 6 * 16
@@ -155,14 +202,15 @@ def main():
     out[30] = 4
     out[31] = 0
     struct.pack_into('<I', out, 32, preview_off)
-    out[40:104] = b'424242000042'.ljust(64, b'\0')
-    out[104:120] = b'V42 GARMIN'.ljust(16, b'\0')
+    out[40:104] = b'484848000048'.ljust(64, b'\0')
+    out[104:120] = b'V48 GARMIN'.ljust(16, b'\0')
     out[120:168] = bytes(48)
 
     def dir_at(base):
         d = bytearray(88)
         struct.pack_into('<I', d, 0, 0)
-        pairs = [(1, T0), (0, 0), (0, 0), (0, 0), (0, 0), (n, T5), (0, 0), (0, 0), (0, 0), (0, 0)]
+        pairs = [(layout0_count, T0), (0, 0), (action_count, s0_t2), (0, 0), (0, 0),
+                 (n, T5), (0, 0), (0, 0), (0, 0), (action_count, s0_t9)]
         for i, (count, off) in enumerate(pairs):
             struct.pack_into('<II', d, 8 + 8 * i, count, off)
         return d
@@ -180,13 +228,19 @@ def main():
         struct.pack_into('<II', d1, 8 + 8 * i, count, off)
     out[256:344] = d1
 
-    need = T5 + n * 16 + 16
+    need = layout0_off + layout0_count * 16
     if len(out) < need:
         out.extend(bytes(need - len(out)))
-    out[T0:T0 + 16] = struct.pack('<IIII', 0, 0, SENT, 16)
+    for i in range(layout0_count):
+        struct.pack_into('<IIII', out, T0 + i * 16, i, 0, layout0_off + i * 16, 16)
     for i, (nb, data, off, size, item) in enumerate(layout):
         struct.pack_into('<IIII', out, T5 + i * 16, 0x05000000 + i, 0, off, size)
-    out[SENT:SENT + 16] = struct.pack('<HHIII', lua_idx, 0x0500, 0, 0, 0)
+    # layout payload: uint32 target, uint16 x, uint16 y, then reserved zeros.
+    out[layout0_off:layout0_off + 16] = struct.pack(
+        '<IHHII', 0x05000000 + lua_idx, 0, 0, 0, 0)
+    for i, (name, code, x, y, w, h) in enumerate(ACTIONS, 1):
+        p = layout0_off + i * 16
+        out[p:p + 16] = struct.pack('<IHHII', 0x09000000 + i - 1, x, y, 0, 0)
 
     for (nb, data, off, size, item) in layout:
         pad = off - len(out)
@@ -194,6 +248,16 @@ def main():
         out += bytes(pad) + item
     assert len(out) <= aod_t0
     out += bytes(aod_t0 - len(out))
+
+    # Screen 0 table 2 (hitbox PNG records) and table 9 (button actions).
+    for i, (name, code, x, y, w, h) in enumerate(ACTIONS):
+        struct.pack_into('<IIII', out, s0_t2 + i * 16, 0x02000000 + i, 0,
+                         hit_image_offsets[i], len(hit_image_records[i]))
+        out[hit_image_offsets[i]:hit_image_offsets[i] + len(hit_image_records[i])] = hit_image_records[i]
+        struct.pack_into('<IIII', out, s0_t9 + i * 16, 0x09000000 + i, 0,
+                         action_offsets[i], 56)
+        payload = action_payload(code, 0x02000000 + i, w, h)
+        out[action_offsets[i]:action_offsets[i] + 56] = payload
 
     need = aod_t7 + 64
     if len(out) < need:
@@ -230,7 +294,10 @@ def main():
     PACKAGE.parent.mkdir(parents=True, exist_ok=True)
     PACKAGE.write_bytes(out)
     print('files', n, 'lua_idx', lua_idx, 'aod_lua_idx', aod_lua_idx)
-    print('T0', T0, 'T5', T5, 'SENT', SENT, 'preview', preview_off, 'size', len(out))
+    print('T0', T0, 'T5', T5, 'layout0_off', layout0_off, 'actions', action_count,
+          'preview', preview_off, 'size', len(out))
+    print('screen0 t2', s0_t2, 't9', s0_t9, 'hitbox images', hit_image_offsets,
+          'action payloads', action_offsets)
     print('AOD', 't0', aod_t0, 't2', aod_t2, 't3', aod_t3, 't7', aod_t7,
           'layout', aod_layout_off, 'static', aod_static_off, 'array', aod_array_off,
           'widgets', aod_widget_off)

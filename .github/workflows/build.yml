@@ -29,5 +29,5 @@ jobs:
       - name: Upload bin and previews
         uses: actions/upload-artifact@v4
         with:
-          name: watchface-s5-v42-garmin
+          name: watchface-s5-v48-garmin
           path: dist/

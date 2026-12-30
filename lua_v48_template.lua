@@ -1,4 +1,4 @@
--- Garmin-style S5 watchface v42 · final v26 layout
+-- Garmin-style S5 watchface v48 preview · 顶部天气按实际可见墨迹居中
 local lvgl = require("lvgl")
 local dataman = require("dataman")
 local function img(name) return SCRIPT_PATH .. name end
@@ -37,6 +37,9 @@ local TOP_LH_IMG_Y1 = 93
 local TOP_LH_IMG_Y2 = 115
 local TOP_LH_ICON_Y1 = 95
 local TOP_LH_ICON_Y2 = 117
+-- 64×64 天气图标 alpha 可见边界；居中时按真实墨迹，而不是图标框。
+local WX_INK_L = { cloudy = 1, sunny = 7, partly = 3, rain = 7, snow = 7 }
+local WX_INK_R = { cloudy = 63, sunny = 57, partly = 64, rain = 57, snow = 57 }
 
 -- 时间：固定 71 宽格，整组与右侧块一起居中
 local TCELL = 71.0
@@ -56,6 +59,8 @@ local WX_Y = 310.0
 local WX_TY = 289
 local WX_ICON, WX_GAP, WX_TILE = 17.5, 5.0, 12.0
 local WX_PAIR_GAP = 28.0
+-- 四个分组按“图标+数值”整体宽度居中；UV/空气分组中心从 82/398 收至 90/390。
+local UV_CX, AQI_CX = 90.0, 390.0
 
 -- 底栏：睡眠/心率圆 + 中心三项统计
 local STAT_ICON, STAT_GAP, STAT_TILE = 17.5, 5.0, 12.0
@@ -126,6 +131,10 @@ local iconRise = mk("ic_rise.png", 0, 0)
 local iconSet = mk("ic_set.png", 0, 0)
 local riseObjs = newPool(5, "v0.png")
 local setObjs = newPool(5, "v0.png")
+local iconUv = mk("ic_sun.png", 0, 0)
+local iconAqi = mk("ic_leaf.png", 0, 0)
+local uvObjs = newPool(2, "v0.png")
+local aqiObjs = newPool(3, "v0.png")
 
 local iconAlt = mk("ic_alt.png", 0, 0)
 local iconFlame = mk("ic_flame.png", 0, 0)
@@ -141,7 +150,7 @@ local heartValObjs = newPool(4, "c0.png")
 
 local battObjs = {}
 for i = 1, 5 do
-    battObjs[i] = mk("bar_empty.png", R(216.6 + (i - 1) * 10.2), 42)
+    battObjs[i] = mk("bar_empty.png", R(216.6 + (i - 1) * 10.2), 50)
 end
 
 -- ---------- text helpers ----------
@@ -193,6 +202,7 @@ end
 
 local weatherCode, tempValue, windLevel, windDeg = nil, nil, nil, nil
 local tmin, tmax = nil, nil
+local uvVal, aqiVal = nil, nil
 local sunRiseH, sunRiseM, sunSetH, sunSetM = nil, nil, nil, nil
 local altValue, kcalValue, stepCount = nil, nil, nil
 local sleepHours, heartBpm = nil, nil
@@ -265,6 +275,27 @@ local function layoutTop()
     local contentW = math.max(tempW + TOP_LH_GAP + lhW, windW)
     local left = 240 - (TOP_LABEL_X + contentW) / 2
 
+    -- 以天气图标、当前温度、L/H 两行和风速的真实可见边界求中。
+    local state = weatherState(weatherCode)
+    local wxL = WX_INK_L[state] or 1
+    local wxR = WX_INK_R[state] or 63
+    local tempEnd = left + TOP_LABEL_X + sWidth(ts, TH_GL, 0)
+    local lhLeft0 = left + TOP_LABEL_X + tempW + TOP_LH_GAP
+    local lowEnd = lhLeft0 + TOP_LH_ICON + TOP_LH_INNER + sWidth(sLow, V_GL, 0)
+    local highEnd = lhLeft0 + TOP_LH_ICON + TOP_LH_INNER + sWidth(sHigh, V_GL, 0)
+    local inkL = math.min(
+        left - 4.0 + wxL,
+        R(left + TOP_LABEL_X) - PAD,
+        R(lhLeft0 - 3.25) + 3.0,
+        left + TOP_LABEL_X)
+    local inkR = math.max(
+        left - 4.0 + wxR,
+        R(tempEnd) - PAD + 38.0,
+        R(lowEnd) - PAD + 17.0,
+        R(highEnd) - PAD + 17.0,
+        left + TOP_LABEL_X + windW)
+    left = left + (240.0 - (inkL + inkR) / 2.0)
+
     weatherIcon:set {
         x = R(left + TOP_CLOUD_W / 2 - TOP_ICON_HALF),
         y = TOP_ICON_Y,
@@ -310,6 +341,30 @@ local function updateSun()
     x = x + w1 + WX_PAIR_GAP
     placeItemIcon(iconSet, x, WX_Y)
     placeString(setObjs, s2, V_GL, 0.2, x + WX_ICON + WX_GAP, WX_TY)
+end
+
+local function drawRowText(objs, icon, s, centerX)
+    local w = sWidth(s, V_GL, 0.2)
+    local total = WX_ICON + WX_GAP + w
+    local left = centerX - total / 2
+    placeItemIcon(icon, left, WX_Y)
+    placeString(objs, s, V_GL, 0.2, left + WX_ICON + WX_GAP, WX_TY)
+end
+
+local function updateUV()
+    local s = "--"
+    if uvVal ~= nil then
+        s = string.format("%d", math.max(0, math.min(99, math.floor(uvVal + 0.5))))
+    end
+    drawRowText(uvObjs, iconUv, s, UV_CX)
+end
+
+local function updateAQI()
+    local s = "--"
+    if aqiVal ~= nil then
+        s = string.format("%d", math.max(0, math.min(999, math.floor(aqiVal + 0.5))))
+    end
+    drawRowText(aqiObjs, iconAqi, s, AQI_CX)
 end
 
 local function setBattery(pct)
@@ -454,6 +509,12 @@ end)
 sub("weatherTodayTemperatureMax", topHighObjs[1], function(v)
     tmax = encTemp(v); layoutTop()
 end)
+sub("weatherCurrentUVIndex", uvObjs[1], function(v)
+    uvVal = encInt(v); updateUV()
+end)
+sub("weatherCurrentAirQualityIndex", aqiObjs[1], function(v)
+    aqiVal = encInt(v); updateAQI()
+end)
 sub("weatherCurrentSunRiseHour", riseObjs[1], function(v)
     sunRiseH = encInt(v); updateSun()
 end)
@@ -499,6 +560,8 @@ if not AOD then refreshTime() end
 updateTopWeather()
 layoutTop()
 updateSun()
+updateUV()
+updateAQI()
 layoutStats()
 layoutSleepCircle()
 layoutHeartCircle()
